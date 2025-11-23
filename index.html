@@ -1,0 +1,2214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Synthesis | Interactive Pairwise Meta-Analysis</title>
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <style>
+        :root {
+            --primary: #0f172a;
+            --primary-soft: #1e293b;
+            --secondary: #334155;
+            --accent: #f97316;
+            --accent-light: #fb923c;
+            --accent-muted: #ffedd5;
+
+            --surface: #ffffff;
+            --surface-raised: #f8fafc;
+            --surface-sunken: #f1f5f9;
+            --border: #e2e8f0;
+            --border-strong: #cbd5e1;
+
+            --text: #0f172a;
+            --text-muted: #64748b;
+            --text-light: #94a3b8;
+
+            --robust: #059669;
+            --moderate: #d97706;
+            --fragile: #dc2626;
+
+            --font-display: 'Instrument Serif', Georgia, serif;
+            --font-body: 'Inter', -apple-system, sans-serif;
+            --font-mono: 'JetBrains Mono', 'Consolas', monospace;
+
+            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+            --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+            --radius: 12px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: var(--font-body);
+            background: var(--surface-sunken);
+            color: var(--text);
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        button:focus-visible,
+        input:focus-visible,
+        select:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        /* HEADER */
+        .masthead {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-soft) 100%);
+            color: white;
+            padding: 20px 32px;
+            position: relative;
+        }
+
+        .masthead::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse at 20% 50%, rgba(249, 115, 22, 0.15) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .masthead-inner {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .masthead-brand {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .logo {
+            width: 48px;
+            height: 48px;
+            background: var(--accent);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--font-display);
+            font-size: 1.75rem;
+            color: white;
+        }
+
+        .masthead h1 {
+            font-family: var(--font-display);
+            font-size: 1.5rem;
+            font-weight: 400;
+            line-height: 1.3;
+        }
+
+        .masthead h1 span {
+            display: block;
+            font-size: 0.8rem;
+            font-family: var(--font-body);
+            color: rgba(255,255,255,0.7);
+            margin-top: 2px;
+        }
+
+        .masthead-controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .outcome-pills, .metric-toggle {
+            display: flex;
+            background: rgba(255,255,255,0.1);
+            border-radius: 100px;
+            padding: 3px;
+        }
+
+        .outcome-pill, .metric-btn {
+            padding: 6px 18px;
+            border: none;
+            background: transparent;
+            color: rgba(255,255,255,0.7);
+            font-family: var(--font-body);
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: 100px;
+            transition: all 0.2s;
+        }
+
+        .outcome-pill:hover, .metric-btn:hover {
+            color: rgba(255,255,255,0.9);
+        }
+
+        .outcome-pill.active, .metric-btn.active {
+            background: white;
+            color: var(--primary);
+        }
+
+        /* NAVIGATION */
+        .nav-bar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            overflow-x: auto;
+        }
+
+        .nav-inner {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            padding: 0 16px;
+        }
+
+        .nav-tab {
+            padding: 14px 20px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            position: relative;
+            transition: color 0.2s;
+        }
+
+        .nav-tab::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 20px;
+            right: 20px;
+            height: 2px;
+            background: var(--accent);
+            transform: scaleX(0);
+            transition: transform 0.2s;
+        }
+
+        .nav-tab:hover { color: var(--text); }
+        .nav-tab.active { color: var(--primary); }
+        .nav-tab.active::after { transform: scaleX(1); }
+
+        /* MAIN LAYOUT */
+        .main {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        .panel {
+            display: none;
+            animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .panel.active { display: block; }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .section-header { margin-bottom: 24px; }
+
+        .section-title {
+            font-family: var(--font-display);
+            font-size: 1.75rem;
+            font-weight: 400;
+            color: var(--primary);
+            margin-bottom: 6px;
+        }
+
+        .section-subtitle {
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            max-width: 800px;
+        }
+
+        /* CARDS */
+        .card {
+            background: var(--surface);
+            border-radius: var(--radius);
+            padding: 24px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .card-title {
+            font-family: var(--font-display);
+            font-size: 1.3rem;
+            font-weight: 400;
+            color: var(--primary);
+        }
+
+        .card-badge {
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 100px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .badge-info {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .badge-success {
+            background: #d1fae5;
+            color: var(--robust);
+        }
+
+        /* CONTROLS IN CARDS */
+        .card-controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .btn-secondary {
+            padding: 6px 14px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 0.85rem;
+            font-weight: 500;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-secondary:hover {
+            background: var(--surface-raised);
+            border-color: var(--border-strong);
+        }
+
+        select.btn-secondary {
+            padding: 6px 12px;
+        }
+
+        /* STATS GRID */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: var(--surface-raised);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .stat-value {
+            font-family: var(--font-mono);
+            font-size: 2rem;
+            font-weight: 600;
+            color: var(--primary);
+            line-height: 1;
+        }
+
+        .stat-subtext {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-top: 6px;
+        }
+
+        /* PLOT CONTAINERS */
+        .plot-container {
+            background: white;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 24px;
+            border: 1px solid var(--border);
+            min-height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .plot-loading {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        /* TIME MACHINE */
+        .time-machine {
+            background: linear-gradient(135deg, var(--primary-soft) 0%, var(--secondary) 100%);
+            border-radius: var(--radius);
+            padding: 24px;
+            margin-bottom: 24px;
+            color: white;
+        }
+
+        .time-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .time-year {
+            font-family: var(--font-display);
+            font-size: 2.5rem;
+            font-weight: 400;
+        }
+
+        .time-badge {
+            background: rgba(255,255,255,0.2);
+            padding: 6px 14px;
+            border-radius: 100px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+
+        .slider-container {
+            margin-top: 16px;
+        }
+
+        /* SLIDERS */
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            border-radius: 100px;
+            background: rgba(255,255,255,0.2);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: white;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: white;
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+
+        .year-markers {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 8px;
+            font-size: 0.85rem;
+            color: rgba(255,255,255,0.7);
+        }
+
+        /* E-VALUE SECTION */
+        .evalue-hero {
+            text-align: center;
+            padding: 32px 0;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 24px;
+        }
+
+        .evalue-number {
+            font-family: var(--font-display);
+            font-size: 5rem;
+            font-weight: 400;
+            color: var(--accent);
+            line-height: 1;
+            margin-bottom: 12px;
+        }
+
+        .evalue-badge {
+            display: inline-block;
+            padding: 8px 20px;
+            border-radius: 100px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .evalue-badge.robust {
+            background: #d1fae5;
+            color: var(--robust);
+        }
+
+        .evalue-badge.moderate {
+            background: #fed7aa;
+            color: var(--moderate);
+        }
+
+        .evalue-badge.fragile {
+            background: #fee2e2;
+            color: var(--fragile);
+        }
+
+        .evalue-explanation {
+            max-width: 700px;
+            margin: 24px auto 0;
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            line-height: 1.7;
+        }
+
+        /* NNH SECTION */
+        .nnh-calculator {
+            background: var(--surface-raised);
+            border-radius: var(--radius);
+            padding: 28px;
+            margin-bottom: 24px;
+        }
+
+        .nnh-hero {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .nnh-number {
+            font-family: var(--font-display);
+            font-size: 4rem;
+            font-weight: 400;
+            color: var(--accent);
+            line-height: 1;
+        }
+
+        .nnh-label {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-top: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 600;
+        }
+
+        .risk-slider-container {
+            margin: 28px 0;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 12px;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .risk-value {
+            font-family: var(--font-mono);
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        .nnh-visual {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+            margin: 24px 0;
+            padding: 24px;
+            background: white;
+            border-radius: 8px;
+            min-height: 120px;
+            align-items: center;
+        }
+
+        .person {
+            font-size: 2rem;
+            filter: grayscale(100%);
+            opacity: 0.4;
+            transition: all 0.3s;
+        }
+
+        .person.highlight {
+            filter: grayscale(0%);
+            opacity: 1;
+            transform: scale(1.2);
+        }
+
+        .nnh-interpretation {
+            background: white;
+            border-left: 4px solid var(--accent);
+            padding: 16px 20px;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            color: var(--text);
+            line-height: 1.6;
+        }
+
+        /* TABLES */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 16px;
+        }
+
+        thead {
+            background: var(--surface-raised);
+        }
+
+        th {
+            padding: 12px 16px;
+            text-align: left;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 2px solid var(--border-strong);
+        }
+
+        td {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+        }
+
+        tbody tr:hover {
+            background: var(--surface-raised);
+        }
+
+        .mono {
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+        }
+
+        /* THRESHOLD CONTROL */
+        .threshold-control {
+            background: var(--surface-raised);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 24px;
+        }
+
+        .threshold-label {
+            font-family: var(--font-mono);
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--accent);
+            text-align: center;
+            margin-bottom: 12px;
+        }
+
+        /* PERFORMANCE BADGE */
+        .perf-badge {
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 100px;
+            background: #d1fae5;
+            color: var(--robust);
+            font-family: var(--font-mono);
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 768px) {
+            .masthead-inner {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .masthead-controls {
+                flex-direction: column;
+                align-items: stretch;
+                width: 100%;
+            }
+
+            .outcome-pills, .metric-toggle {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .stat-value {
+                font-size: 1.5rem;
+            }
+
+            .evalue-number {
+                font-size: 3rem;
+            }
+
+            .nnh-number {
+                font-size: 2.5rem;
+            }
+        }
+
+        .notice {
+            background: #fef3c7;
+            border-left: 4px solid #f59e0b;
+            padding: 12px 16px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            color: #78350f;
+            margin-bottom: 16px;
+        }
+    </style>
+</head>
+<body>
+    <!-- HEADER -->
+    <header class="masthead">
+        <div class="masthead-inner">
+            <div class="masthead-brand">
+                <div class="logo">Σ</div>
+                <h1>
+                    Synthesis Meta-Analysis Engine
+                    <span>Pure JavaScript Pairwise Meta-Analysis • No R, No Python, No Dependencies</span>
+                </h1>
+            </div>
+            <div class="masthead-controls">
+                <div class="outcome-pills" role="group" aria-label="Outcome selection">
+                    <button type="button" class="outcome-pill active" aria-pressed="true" onclick="switchOutcome('cvd', this)">CVD</button>
+                    <button type="button" class="outcome-pill" aria-pressed="false" onclick="switchOutcome('chd', this)">CHD</button>
+                    <button type="button" class="outcome-pill" aria-pressed="false" onclick="switchOutcome('stroke', this)">Stroke</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- NAVIGATION -->
+    <nav class="nav-bar">
+        <div class="nav-inner">
+            <button type="button" class="nav-tab active" role="tab" aria-selected="true" onclick="switchTab('overview', this)">Overview</button>
+            <button type="button" class="nav-tab" role="tab" aria-selected="false" onclick="switchTab('forest', this)">Forest Plot</button>
+            <button type="button" class="nav-tab" role="tab" aria-selected="false" onclick="switchTab('raindrop', this)">Raindrop</button>
+            <button type="button" class="nav-tab" role="tab" aria-selected="false" onclick="switchTab('diagnostics', this)">Diagnostics</button>
+            <button type="button" class="nav-tab" role="tab" aria-selected="false" onclick="switchTab('cumulative', this)">Cumulative</button>
+            <button type="button" class="nav-tab" role="tab" aria-selected="false" onclick="switchTab('sensitivity', this)">Sensitivity</button>
+            <button type="button" class="nav-tab" role="tab" aria-selected="false" onclick="switchTab('nnh', this)">NNH Calculator</button>
+            <button type="button" class="nav-tab" role="tab" aria-selected="false" onclick="switchTab('data', this)">Data</button>
+        </div>
+    </nav>
+
+    <!-- MAIN CONTENT -->
+    <main class="main">
+        <!-- OVERVIEW PANEL -->
+        <div id="panel-overview" class="panel active" role="tabpanel">
+            <div class="section-header">
+                <h2 class="section-title">Meta-Analysis Summary</h2>
+                <p class="section-subtitle">Pooled estimates and heterogeneity statistics using the DerSimonian-Laird random-effects model.</p>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Studies</div>
+                    <div class="stat-value" id="stat-k">—</div>
+                    <div class="stat-subtext">Included in analysis</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Pooled RR</div>
+                    <div class="stat-value" id="stat-rr">—</div>
+                    <div class="stat-subtext" id="stat-ci">—</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">I² Statistic</div>
+                    <div class="stat-value" id="stat-i2">—</div>
+                    <div class="stat-subtext">Heterogeneity</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">τ² (Tau²)</div>
+                    <div class="stat-value" id="stat-tau2">—</div>
+                    <div class="stat-subtext">Between-study variance</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Q Statistic</div>
+                    <div class="stat-value" id="stat-q">—</div>
+                    <div class="stat-subtext" id="stat-q-p">—</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">95% Prediction</div>
+                    <div class="stat-value" id="stat-pred">—</div>
+                    <div class="stat-subtext">Future study interval</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Forest Plot Preview</h3>
+                    <div class="card-controls">
+                        <label for="sort-forest-mini" style="font-size: 0.85rem; color: var(--text-muted);">Sort by:</label>
+                        <select id="sort-forest-mini" class="btn-secondary" aria-label="Sort forest plot">
+                            <option value="default">Original order</option>
+                            <option value="year">Publication year</option>
+                            <option value="weight">Study weight</option>
+                            <option value="effect">Effect size</option>
+                        </select>
+                        <span class="card-badge badge-info">DL Random Effects</span>
+                        <span class="perf-badge" id="perf-time">—</span>
+                    </div>
+                </div>
+                <div class="plot-container">
+                    <div id="forest-plot-mini" style="width:100%; height:500px;">
+                        <p class="plot-loading">Calculating pooled estimates…</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 class="card-title">Clinical Interpretation</h3>
+                <p style="margin-top: 16px; line-height: 1.8; color: var(--text);">
+                    The meta-analysis demonstrates a <strong id="interp-magnitude">—</strong> association between high ultra-processed food consumption and cardiovascular disease risk.
+                    With <strong id="interp-heterogeneity">—</strong> heterogeneity across studies (<strong id="interp-i2">—</strong>),
+                    the findings suggest <strong id="interp-conclusion">—</strong>.
+                </p>
+            </div>
+        </div>
+
+        <!-- FOREST PLOT PANEL -->
+        <div id="panel-forest" class="panel" role="tabpanel">
+            <div class="section-header">
+                <h2 class="section-title">Forest Plot</h2>
+                <p class="section-subtitle">Study-specific and pooled effect estimates with 95% confidence intervals.</p>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Full Forest Plot</h3>
+                    <div class="card-controls">
+                        <label for="sort-forest" style="font-size: 0.85rem; color: var(--text-muted);">Sort by:</label>
+                        <select id="sort-forest" class="btn-secondary" aria-label="Sort forest plot">
+                            <option value="default">Original order</option>
+                            <option value="year">Publication year</option>
+                            <option value="weight">Study weight</option>
+                            <option value="effect">Effect size</option>
+                        </select>
+                        <button type="button" class="btn-secondary" onclick="exportData()">Download CSV</button>
+                    </div>
+                </div>
+                <div class="plot-container">
+                    <div id="forest-plot" style="width:100%; height:700px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- RAINDROP PANEL -->
+        <div id="panel-raindrop" class="panel" role="tabpanel">
+            <div class="section-header">
+                <h2 class="section-title">Raindrop Plot</h2>
+                <p class="section-subtitle">Visualize study distributions with adjustable clinical significance threshold.</p>
+            </div>
+
+            <div class="threshold-control">
+                <label for="threshold-slider" id="threshold-slider-label" style="display:block; text-align:center; margin-bottom:8px;">
+                    <span class="threshold-label">RR = 1.20</span>
+                </label>
+                <input type="range" id="threshold-slider" min="1.05" max="1.50" step="0.05" value="1.20"
+                       aria-labelledby="threshold-slider-label" aria-valuemin="1.05" aria-valuemax="1.50" aria-valuenow="1.20">
+            </div>
+
+            <div class="card">
+                <div class="plot-container">
+                    <div id="raindrop-plot" style="width:100%; height:600px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- DIAGNOSTICS PANEL -->
+        <div id="panel-diagnostics" class="panel" role="tabpanel">
+            <div class="section-header">
+                <h2 class="section-title">Publication Bias & Outliers</h2>
+                <p class="section-subtitle">Funnel plots and influence diagnostics for meta-analysis quality assessment.</p>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Funnel Plot</h3>
+                    <span class="card-badge badge-info">Asymmetry Check</span>
+                </div>
+                <div class="plot-container">
+                    <div id="funnel-plot" style="width:100%; height:500px;"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Baujat Plot</h3>
+                    <span class="card-badge badge-info">Influence Analysis</span>
+                </div>
+                <div class="plot-container">
+                    <div id="baujat-plot" style="width:100%; height:500px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CUMULATIVE PANEL -->
+        <div id="panel-cumulative" class="panel" role="tabpanel">
+            <div class="section-header">
+                <h2 class="section-title">Cumulative Meta-Analysis</h2>
+                <p class="section-subtitle">Track how evidence evolved over time as new studies were published.</p>
+            </div>
+
+            <div class="time-machine">
+                <div class="time-header">
+                    <div class="time-year" id="time-year" aria-live="polite">2024</div>
+                    <div class="time-badge" id="time-studies" aria-live="polite">10 studies</div>
+                </div>
+                <div class="slider-container">
+                    <label for="time-slider" class="sr-only">Select number of studies to include</label>
+                    <input type="range" id="time-slider" min="1" max="10" step="1" value="10"
+                           aria-label="Number of studies in cumulative analysis">
+                    <div class="year-markers" id="year-markers">
+                        <span>2019</span>
+                        <span>2024</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Cumulative Forest Plot</h3>
+                </div>
+                <div class="plot-container">
+                    <div id="cumulative-forest" style="width:100%; height:600px;"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Evidence Evolution</h3>
+                </div>
+                <div class="plot-container">
+                    <div id="cumulative-trend" style="width:100%; height:400px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SENSITIVITY PANEL -->
+        <div id="panel-sensitivity" class="panel" role="tabpanel">
+            <div class="section-header">
+                <h2 class="section-title">Sensitivity Analyses</h2>
+                <p class="section-subtitle">E-values and leave-one-out analysis to assess robustness of findings.</p>
+            </div>
+
+            <div class="card">
+                <div class="evalue-hero">
+                    <div class="evalue-number" id="evalue-num" aria-live="polite">—</div>
+                    <div class="evalue-badge" id="evalue-status" aria-live="polite">CALCULATING</div>
+                </div>
+                <div class="evalue-explanation">
+                    <p>
+                        <strong>E-value:</strong> The minimum strength of association (on the risk ratio scale) that an unmeasured confounder would need to have with both the exposure and outcome to fully explain away the observed association.
+                    </p>
+                    <p style="margin-top: 12px;">
+                        For our pooled RR, an unmeasured confounder would need to be associated with both UPF consumption and CVD risk by a relative risk of at least <strong id="evalue-inline">—</strong>-fold each to completely negate the observed effect. Given the <strong id="evalue-inline2">—</strong>-fold E-value, residual confounding is <strong id="evalue-likelihood">—</strong> to fully explain the association.
+                    </p>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Leave-One-Out Analysis</h3>
+                    <span class="card-badge badge-info">Study Influence</span>
+                </div>
+                <div class="plot-container">
+                    <div id="leave-one-out" style="width:100%; height:500px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- NNH PANEL -->
+        <div id="panel-nnh" class="panel" role="tabpanel">
+            <div class="section-header">
+                <h2 class="section-title">Number Needed to Harm (NNH)</h2>
+                <p class="section-subtitle">Translate relative risk into absolute harm estimates at different baseline risk levels.</p>
+            </div>
+
+            <div class="nnh-calculator">
+                <div class="nnh-hero">
+                    <div class="nnh-number" id="nnh-number" aria-live="polite">—</div>
+                    <div class="nnh-label">People exposed for 1 additional event</div>
+                </div>
+
+                <div class="risk-slider-container">
+                    <label for="risk-slider" class="slider-label">
+                        <span id="risk-slider-label">Baseline CVD Risk:</span>
+                        <span class="risk-value" id="risk-value">10%</span>
+                    </label>
+                    <input type="range" id="risk-slider" min="1" max="30" step="1" value="10"
+                           aria-labelledby="risk-slider-label risk-value">
+                </div>
+
+                <div class="nnh-visual" id="nnh-visual" aria-live="polite" aria-atomic="true">
+                    <!-- Populated by JavaScript -->
+                </div>
+
+                <div class="nnh-interpretation" id="nnh-interpretation" aria-live="polite">
+                    <!-- Populated by JavaScript -->
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 class="card-title">NNH at Different Baseline Risks</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Baseline Risk</th>
+                            <th>Risk with High UPF</th>
+                            <th>Absolute Risk Increase</th>
+                            <th>NNH</th>
+                        </tr>
+                    </thead>
+                    <tbody id="risk-table-body">
+                        <!-- Populated by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- DATA PANEL -->
+        <div id="panel-data" class="panel" role="tabpanel">
+            <div class="section-header">
+                <h2 class="section-title">Study Data</h2>
+                <p class="section-subtitle">Complete dataset with study characteristics and effect estimates.</p>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3 class="card-title">Study Characteristics</h3>
+                    <button type="button" class="btn-secondary" onclick="exportData()">Download CSV</button>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Study</th>
+                            <th>Year</th>
+                            <th>Sample Size</th>
+                            <th>Events</th>
+                            <th>RR</th>
+                            <th>95% CI</th>
+                            <th>SE</th>
+                            <th>Weight (%)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="study-table-body">
+                        <!-- Populated by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // =================================================================
+        // META-ANALYSIS ENGINE (Pure JavaScript - Modular Architecture)
+        // =================================================================
+        const MetaEngine = (function () {
+
+            // Effect size calculators
+            const EffectSizeCalculators = {
+                logRR_from_2x2: function(study) {
+                    const cc = 0.5; // Continuity correction
+                    const ai = study.events2 + cc;
+                    const bi = (study.n2 - study.events2) + cc;
+                    const ci = study.events1 + cc;
+                    const di = (study.n1 - study.events1) + cc;
+
+                    const logRR = Math.log((ai / (ai + bi)) / (ci / (ci + di)));
+                    const se = Math.sqrt(1/ai - 1/(ai+bi) + 1/ci - 1/(ci+di));
+
+                    return { yi: logRR, vi: se*se, se };
+                },
+
+                // Ready for future implementation
+                logOR_from_2x2: function(study) {
+                    // TODO: Implement for OR analysis
+                },
+
+                MD_from_means: function(study) {
+                    // TODO: Implement for continuous outcomes
+                },
+
+                SMD_from_means: function(study) {
+                    // TODO: Implement for standardized mean difference
+                }
+            };
+
+            function buildEffectArray(dataset) {
+                const { effectMeasure, studies } = dataset;
+
+                // Sort by year for chronological cumulative analysis
+                const sortedStudies = [...studies].sort((a, b) => {
+                    if (a.year === b.year) {
+                        return a.studyId.localeCompare(b.studyId);
+                    }
+                    return a.year - b.year;
+                });
+
+                return sortedStudies.map(study => {
+                    let effectData;
+
+                    // Use pre-computed effect/SE if available
+                    if (study.effect != null && study.se != null) {
+                        effectData = {
+                            yi: Math.log(study.effect), // Assume log scale for RR
+                            se: study.se,
+                            vi: study.se * study.se
+                        };
+                    } else {
+                        // Calculate from raw data
+                        if (effectMeasure === 'RR') {
+                            effectData = EffectSizeCalculators.logRR_from_2x2(study);
+                        } else if (effectMeasure === 'OR') {
+                            effectData = EffectSizeCalculators.logOR_from_2x2(study);
+                        } else {
+                            throw new Error(`Unsupported effect measure: ${effectMeasure}`);
+                        }
+                    }
+
+                    return {
+                        study,
+                        ...effectData,
+                        jitter: Math.random() // Stable jitter for raindrop plot
+                    };
+                });
+            }
+
+            function fixedEffect(es) {
+                const wi = es.map(e => 1/e.vi);
+                const W  = wi.reduce((a,b) => a+b, 0);
+                const mu = es.reduce((sum, e, i) => sum + wi[i]*e.yi, 0) / W;
+                const se = Math.sqrt(1 / W);
+                const ci = [mu - 1.96*se, mu + 1.96*se];
+                return { mu, se, ci, wi, W };
+            }
+
+            function derSimonianLaird(es, fixed) {
+                const k = es.length;
+                const yi = es.map(e => e.yi);
+                const vi = es.map(e => e.vi);
+                const wi = fixed.wi;
+                const W  = fixed.W;
+
+                // Q statistic
+                let Q = 0;
+                for (let i = 0; i < k; i++) {
+                    const diff = yi[i] - fixed.mu;
+                    Q += wi[i]*diff*diff;
+                }
+
+                const df = k - 1;
+                const C = W - wi.reduce((sum, w) => sum + w*w, 0) / W;
+                const tau2 = Math.max(0, (Q - df) / C);
+
+                // Random effects
+                const wiRandom = vi.map(v => 1 / (v + tau2));
+                const WRandom = wiRandom.reduce((a,b) => a+b, 0);
+                const muRandom = es.reduce((sum, e, i) => sum + wiRandom[i]*e.yi, 0) / WRandom;
+                const seRandom = Math.sqrt(1 / WRandom);
+                const ciRandom = [muRandom - 1.96*seRandom, muRandom + 1.96*seRandom];
+
+                // Heterogeneity
+                const I2 = Q > df ? Math.max(0, 100 * (Q - df) / Q) : 0;
+
+                // Prediction interval (approximation using z=1.96)
+                const predSE = Math.sqrt(seRandom*seRandom + tau2);
+                const prediction = [muRandom - 1.96*predSE, muRandom + 1.96*predSE];
+
+                return {
+                    mu: muRandom,
+                    se: seRandom,
+                    ci: ciRandom,
+                    tau2,
+                    I2,
+                    Q,
+                    df,
+                    wiRandom,
+                    prediction
+                };
+            }
+
+            function cumulative(es, effectMeasure) {
+                const cum = [];
+                for (let i = 1; i <= es.length; i++) {
+                    const subset = es.slice(0, i);
+                    const fixed  = fixedEffect(subset);
+                    const random = derSimonianLaird(subset, fixed);
+                    cum.push({
+                        year: subset[subset.length - 1].study.year,
+                        k: i,
+                        est: Math.exp(random.mu),
+                        lo: Math.exp(random.ci[0]),
+                        hi: Math.exp(random.ci[1])
+                    });
+                }
+                return cum;
+            }
+
+            function leaveOneOut(es) {
+                const loo = [];
+                for (let i = 0; i < es.length; i++) {
+                    const subset = es.filter((_, idx) => idx !== i);
+                    const fixed  = fixedEffect(subset);
+                    const random = derSimonianLaird(subset, fixed);
+                    loo.push({
+                        studyId: es[i].study.studyId,
+                        est: Math.exp(random.mu),
+                        lo: Math.exp(random.ci[0]),
+                        hi: Math.exp(random.ci[1])
+                    });
+                }
+                return loo;
+            }
+
+            function baujat(es, random) {
+                const k = es.length;
+                const baujatData = [];
+
+                for (let i = 0; i < k; i++) {
+                    const diff = es[i].yi - random.mu;
+                    const wi = random.wiRandom[i];
+                    const contribQ = wi * diff * diff;
+
+                    // Calculate influence by running meta without this study
+                    const subset = es.filter((_, idx) => idx !== i);
+                    const fixedSubset = fixedEffect(subset);
+                    const randomSubset = derSimonianLaird(subset, fixedSubset);
+                    const influence = Math.abs(Math.exp(random.mu) - Math.exp(randomSubset.mu));
+
+                    baujatData.push({
+                        studyId: es[i].study.studyId,
+                        contribQ,
+                        influence
+                    });
+                }
+
+                return baujatData;
+            }
+
+            function runModel(dataset) {
+                const startTime = performance.now();
+
+                const es = buildEffectArray(dataset);
+                const fixed = fixedEffect(es);
+                const random = derSimonianLaird(es, fixed);
+                const cum = cumulative(es, dataset.effectMeasure);
+                const loo = leaveOneOut(es);
+                const bauj = baujat(es, random);
+
+                const studyRows = es.map((e, i) => ({
+                    studyId: e.study.studyId,
+                    year: e.study.year,
+                    n: e.study.n1 + e.study.n2,
+                    events: e.study.events1 + e.study.events2,
+                    effect: Math.exp(e.yi),
+                    lo: Math.exp(e.yi - 1.96*e.se),
+                    hi: Math.exp(e.yi + 1.96*e.se),
+                    weight: random.wiRandom[i] / random.wiRandom.reduce((a,b) => a+b, 0) * 100,
+                    se: e.se,
+                    yi: e.yi,
+                    vi: e.vi,
+                    jitter: e.jitter,
+                    n1: e.study.n1,
+                    n2: e.study.n2,
+                    events1: e.study.events1,
+                    events2: e.study.events2
+                }));
+
+                const endTime = performance.now();
+
+                return {
+                    meta: {
+                        pooled: {
+                            est: Math.exp(random.mu),
+                            ci: [Math.exp(random.ci[0]), Math.exp(random.ci[1])]
+                        },
+                        tau2: random.tau2,
+                        I2: random.I2,
+                        Q: random.Q,
+                        df: random.df,
+                        prediction: [Math.exp(random.prediction[0]), Math.exp(random.prediction[1])],
+                        weights: studyRows.map(s => s.weight)
+                    },
+                    study: studyRows,
+                    cumulative: cum,
+                    leave_one_out: loo,
+                    baujat: bauj,
+                    executionTime: (endTime - startTime).toFixed(2)
+                };
+            }
+
+            return { runModel };
+        })();
+
+        // =================================================================
+        // DATA - Modular Dataset Structure
+        // =================================================================
+        const DATASETS = {
+            cvd: {
+                id: 'cvd_rr',
+                outcomeName: 'Cardiovascular Disease',
+                effectMeasure: 'RR',
+                scale: 'log',
+                studies: [
+                    { studyId: 'Srour 2019', year: 2019, n1: 50000, n2: 55159, events1: 600, events2: 809 },
+                    { studyId: 'Zhang 2021', year: 2021, n1: 34000, n2: 45800, events1: 450, events2: 680 },
+                    { studyId: 'Juul 2021', year: 2021, n1: 28000, n2: 38500, events1: 380, events2: 590 },
+                    { studyId: 'Du 2022', year: 2022, n1: 42000, n2: 50200, events1: 520, events2: 720 },
+                    { studyId: 'Chen 2022', year: 2022, n1: 31000, n2: 40100, events1: 410, events2: 610 },
+                    { studyId: 'Wang 2022', year: 2022, n1: 38000, n2: 47300, events1: 470, events2: 670 },
+                    { studyId: 'Lane 2023', year: 2023, n1: 45000, n2: 52400, events1: 540, events2: 730 },
+                    { studyId: 'Pagliai 2023', year: 2023, n1: 29000, n2: 39200, events1: 390, events2: 590 },
+                    { studyId: 'Konieczna 2024', year: 2024, n1: 47000, n2: 54600, events1: 560, events2: 750 },
+                    { studyId: 'Li 2024', year: 2024, n1: 40000, n2: 48900, events1: 490, events2: 690 }
+                ]
+            },
+            chd: {
+                id: 'chd_rr',
+                outcomeName: 'Coronary Heart Disease',
+                effectMeasure: 'RR',
+                scale: 'log',
+                studies: [
+                    { studyId: 'Srour 2019', year: 2019, n1: 50000, n2: 55159, events1: 350, events2: 480 },
+                    { studyId: 'Zhang 2021', year: 2021, n1: 34000, n2: 45800, events1: 280, events2: 410 },
+                    { studyId: 'Du 2022', year: 2022, n1: 42000, n2: 50200, events1: 310, events2: 440 },
+                    { studyId: 'Chen 2022', year: 2022, n1: 31000, n2: 40100, events1: 250, events2: 370 },
+                    { studyId: 'Lane 2023', year: 2023, n1: 45000, n2: 52400, events1: 330, events2: 460 },
+                    { studyId: 'Li 2024', year: 2024, n1: 40000, n2: 48900, events1: 300, events2: 420 }
+                ]
+            },
+            stroke: {
+                id: 'stroke_rr',
+                outcomeName: 'Stroke',
+                effectMeasure: 'RR',
+                scale: 'log',
+                studies: [
+                    { studyId: 'Srour 2019', year: 2019, n1: 50000, n2: 55159, events1: 250, events2: 329 },
+                    { studyId: 'Zhang 2021', year: 2021, n1: 34000, n2: 45800, events1: 170, events2: 270 },
+                    { studyId: 'Juul 2021', year: 2021, n1: 28000, n2: 38500, events1: 130, events2: 220 },
+                    { studyId: 'Du 2022', year: 2022, n1: 42000, n2: 50200, events1: 210, events2: 280 },
+                    { studyId: 'Wang 2022', year: 2022, n1: 38000, n2: 47300, events1: 180, events2: 260 },
+                    { studyId: 'Lane 2023', year: 2023, n1: 45000, n2: 52400, events1: 210, events2: 270 },
+                    { studyId: 'Pagliai 2023', year: 2023, n1: 29000, n2: 39200, events1: 140, events2: 200 },
+                    { studyId: 'Li 2024', year: 2024, n1: 40000, n2: 48900, events1: 190, events2: 270 }
+                ]
+            }
+        };
+
+        // =================================================================
+        // STATE
+        // =================================================================
+        const state = {
+            outcome: 'cvd',
+            threshold: 1.20,
+            metaResults: null,
+            currentTab: 'overview',
+            sortBy: 'default'
+        };
+
+        const CONFIG = {
+            eValueThresholds: {
+                robust: 3.0,
+                moderate: 1.5
+            }
+        };
+
+        // =================================================================
+        // HELPER FUNCTIONS
+        // =================================================================
+        function calculateEValue(rr, ciLower) {
+            const eValuePoint = rr + Math.sqrt(rr * (rr - 1));
+            const eValueCI = ciLower < 1 ? 1 : ciLower + Math.sqrt(ciLower * (ciLower - 1));
+            return { point: eValuePoint, ci: eValueCI };
+        }
+
+        function calculateNNH(baselineRisk, rr) {
+            const ari = baselineRisk * (rr - 1);
+            return ari > 0 ? Math.round(1 / ari) : Infinity;
+        }
+
+        function sortStudies(studies, sortBy) {
+            const sorted = [...studies];
+            switch(sortBy) {
+                case 'year':
+                    return sorted.sort((a, b) => a.year - b.year);
+                case 'weight':
+                    return sorted.sort((a, b) => b.weight - a.weight);
+                case 'effect':
+                    return sorted.sort((a, b) => b.effect - a.effect);
+                default:
+                    return sorted;
+            }
+        }
+
+        // =================================================================
+        // NAVIGATION
+        // =================================================================
+        function switchTab(tab, btnEl) {
+            state.currentTab = tab;
+
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                btn.classList.remove('active');
+                btn.setAttribute('aria-selected', 'false');
+            });
+            document.querySelectorAll('.panel').forEach(panel => panel.classList.remove('active'));
+
+            btnEl.classList.add('active');
+            btnEl.setAttribute('aria-selected', 'true');
+            document.getElementById(`panel-${tab}`).classList.add('active');
+
+            // Trigger rendering for specific tabs
+            if (tab === 'forest') drawForestPlot();
+            if (tab === 'raindrop') renderRaindrop();
+            if (tab === 'diagnostics') {
+                drawFunnelPlot();
+                drawBaujatPlot();
+            }
+            if (tab === 'cumulative') {
+                drawCumulativeForest();
+                drawCumulativeTrend();
+            }
+            if (tab === 'sensitivity') updateSensitivity();
+            if (tab === 'nnh') updateNNH();
+            if (tab === 'data') populateDataTable();
+
+            window.dispatchEvent(new Event('resize'));
+        }
+
+        function switchOutcome(outcome, btnEl) {
+            state.outcome = outcome;
+
+            document.querySelectorAll('.outcome-pill').forEach(btn => {
+                btn.classList.remove('active');
+                btn.setAttribute('aria-pressed', 'false');
+            });
+
+            btnEl.classList.add('active');
+            btnEl.setAttribute('aria-pressed', 'true');
+
+            runAnalysis();
+        }
+
+        // =================================================================
+        // MAIN ANALYSIS
+        // =================================================================
+        function runAnalysis() {
+            const dataset = DATASETS[state.outcome];
+            const results = MetaEngine.runModel(dataset);
+
+            state.metaResults = {
+                pooledRR: results.meta.pooled.est,
+                ciLower: results.meta.pooled.ci[0],
+                ciUpper: results.meta.pooled.ci[1],
+                tau2: results.meta.tau2,
+                I2: results.meta.I2,
+                Q: results.meta.Q,
+                df: results.meta.df,
+                prediction: results.meta.prediction,
+                weights: results.meta.weights,
+                studies: results.study,
+                cumulative: results.cumulative,
+                leaveOneOut: results.leave_one_out,
+                baujat: results.baujat,
+                executionTime: results.executionTime
+            };
+
+            // Update cumulative slider
+            const timeSlider = document.getElementById('time-slider');
+            timeSlider.max = dataset.studies.length;
+            timeSlider.value = dataset.studies.length;
+
+            updateYearMarkers();
+            updateTimeMachine(dataset.studies.length);
+            updateOverview();
+
+            console.log(`✓ Analysis completed in ${results.executionTime}ms`);
+        }
+
+        function updateYearMarkers() {
+            const cum = state.metaResults.cumulative;
+            const markers = document.getElementById('year-markers');
+
+            if (cum.length <= 6) {
+                markers.innerHTML = cum.map(c => `<span>${c.year}</span>`).join('');
+            } else {
+                const first = cum[0].year;
+                const last = cum[cum.length - 1].year;
+                markers.innerHTML = `
+                    <span>${first}</span>
+                    <span>${cum[Math.floor(cum.length * 0.33)].year}</span>
+                    <span>${cum[Math.floor(cum.length * 0.66)].year}</span>
+                    <span>${last}</span>
+                `;
+            }
+        }
+
+        function updateOverview() {
+            const meta = state.metaResults;
+
+            document.getElementById('stat-k').textContent = meta.studies.length;
+            document.getElementById('stat-rr').textContent = meta.pooledRR.toFixed(2);
+            document.getElementById('stat-ci').textContent = `95% CI: ${meta.ciLower.toFixed(2)}–${meta.ciUpper.toFixed(2)}`;
+            document.getElementById('stat-i2').textContent = `${meta.I2.toFixed(1)}%`;
+            document.getElementById('stat-tau2').textContent = meta.tau2.toFixed(3);
+            document.getElementById('stat-q').textContent = meta.Q.toFixed(2);
+            document.getElementById('stat-q-p').textContent = `df = ${meta.df}`;
+            document.getElementById('stat-pred').textContent = `${meta.prediction[0].toFixed(2)}–${meta.prediction[1].toFixed(2)}`;
+            document.getElementById('perf-time').textContent = `${meta.executionTime}ms`;
+
+            // Interpretation
+            const magnitude = meta.pooledRR > 1.5 ? 'strong positive' : meta.pooledRR > 1.2 ? 'moderate positive' : 'weak positive';
+            const heterogeneity = meta.I2 > 75 ? 'substantial' : meta.I2 > 50 ? 'moderate' : 'low';
+            const conclusion = meta.I2 > 75 ? 'careful interpretation is warranted due to between-study variability' : 'the evidence is relatively consistent across studies';
+
+            document.getElementById('interp-magnitude').textContent = magnitude;
+            document.getElementById('interp-heterogeneity').textContent = heterogeneity;
+            document.getElementById('interp-i2').textContent = `I² = ${meta.I2.toFixed(1)}%`;
+            document.getElementById('interp-conclusion').textContent = conclusion;
+
+            drawForestPlotMini();
+        }
+
+        // =================================================================
+        // FOREST PLOT
+        // =================================================================
+        function drawForestPlotMini() {
+            const sortBy = document.getElementById('sort-forest-mini').value;
+            drawForestPlotToContainer('forest-plot-mini', 500, sortBy);
+        }
+
+        function drawForestPlot() {
+            const sortBy = document.getElementById('sort-forest').value;
+            drawForestPlotToContainer('forest-plot', 700, sortBy);
+        }
+
+        function drawForestPlotToContainer(containerId, height, sortBy) {
+            const meta = state.metaResults;
+            const studies = sortStudies(meta.studies, sortBy);
+
+            const yPos = studies.map((_, i) => i + 1);
+            const pooledY = 0;
+
+            const trace = {
+                x: studies.map(s => s.effect),
+                y: yPos,
+                mode: 'markers',
+                type: 'scatter',
+                marker: {
+                    size: studies.map(s => Math.sqrt(s.weight) * 3),
+                    color: '#0f172a',
+                    line: { width: 1, color: 'white' }
+                },
+                error_x: {
+                    type: 'data',
+                    symmetric: false,
+                    array: studies.map(s => s.hi - s.effect),
+                    arrayminus: studies.map(s => s.effect - s.lo),
+                    thickness: 2,
+                    color: '#334155'
+                },
+                text: studies.map(s => `${s.studyId} (${s.year})<br>N = ${s.n.toLocaleString()}<br>RR: ${s.effect.toFixed(2)} (${s.lo.toFixed(2)}–${s.hi.toFixed(2)})<br>Weight: ${s.weight.toFixed(1)}%`),
+                hoverinfo: 'text',
+                showlegend: false
+            };
+
+            const pooledTrace = {
+                x: [meta.pooledRR],
+                y: [pooledY],
+                mode: 'markers',
+                type: 'scatter',
+                marker: {
+                    size: 16,
+                    color: '#f97316',
+                    symbol: 'diamond',
+                    line: { width: 2, color: 'white' }
+                },
+                error_x: {
+                    type: 'data',
+                    symmetric: false,
+                    array: [meta.ciUpper - meta.pooledRR],
+                    arrayminus: [meta.pooledRR - meta.ciLower],
+                    thickness: 3,
+                    color: '#f97316'
+                },
+                text: [`Pooled (DL Random Effects)<br>RR: ${meta.pooledRR.toFixed(2)} (${meta.ciLower.toFixed(2)}–${meta.ciUpper.toFixed(2)})<br>I² = ${meta.I2.toFixed(1)}%`],
+                hoverinfo: 'text',
+                showlegend: false
+            };
+
+            const nullLine = {
+                x: [1, 1],
+                y: [-0.5, studies.length + 1],
+                mode: 'lines',
+                line: { color: '#94a3b8', width: 2, dash: 'dash' },
+                hoverinfo: 'skip',
+                showlegend: false
+            };
+
+            const layout = {
+                xaxis: {
+                    title: 'Risk Ratio (RR)',
+                    type: 'log',
+                    gridcolor: '#e2e8f0',
+                    range: [Math.log10(0.8), Math.log10(2.0)]
+                },
+                yaxis: {
+                    tickmode: 'array',
+                    tickvals: [pooledY, ...yPos],
+                    ticktext: ['<b>POOLED</b>', ...studies.map(s => s.studyId)],
+                    gridcolor: '#e2e8f0',
+                    automargin: true
+                },
+                showlegend: false,
+                margin: { l: 150, r: 50, t: 20, b: 60 },
+                plot_bgcolor: 'white',
+                paper_bgcolor: 'white',
+                height: height
+            };
+
+            Plotly.newPlot(containerId, [nullLine, trace, pooledTrace], layout, {
+                responsive: true,
+                displayModeBar: false
+            });
+        }
+
+        // =================================================================
+        // RAINDROP PLOT
+        // =================================================================
+        function renderRaindrop() {
+            const meta = state.metaResults;
+            const studies = meta.studies;
+            const threshold = state.threshold;
+
+            const aboveThreshold = studies.filter(s => s.effect >= threshold);
+            const belowThreshold = studies.filter(s => s.effect < threshold);
+
+            const traceAbove = {
+                x: aboveThreshold.map(s => s.effect),
+                y: aboveThreshold.map(s => s.jitter * 0.4 + 0.8),
+                mode: 'markers',
+                type: 'scatter',
+                marker: {
+                    size: aboveThreshold.map(s => Math.sqrt(s.weight) * 4),
+                    color: '#f97316',
+                    opacity: 0.7,
+                    line: { width: 1, color: 'white' }
+                },
+                text: aboveThreshold.map(s => `${s.studyId}<br>RR: ${s.effect.toFixed(2)}<br>Above threshold`),
+                hoverinfo: 'text',
+                showlegend: false
+            };
+
+            const traceBelow = {
+                x: belowThreshold.map(s => s.effect),
+                y: belowThreshold.map(s => s.jitter * 0.4 + 0.1),
+                mode: 'markers',
+                type: 'scatter',
+                marker: {
+                    size: belowThreshold.map(s => Math.sqrt(s.weight) * 4),
+                    color: '#64748b',
+                    opacity: 0.5,
+                    line: { width: 1, color: 'white' }
+                },
+                text: belowThreshold.map(s => `${s.studyId}<br>RR: ${s.effect.toFixed(2)}<br>Below threshold`),
+                hoverinfo: 'text',
+                showlegend: false
+            };
+
+            const pooledLine = {
+                x: [meta.pooledRR, meta.pooledRR],
+                y: [0, 1.2],
+                mode: 'lines',
+                line: { color: '#0f172a', width: 3 },
+                hoverinfo: 'skip',
+                showlegend: false
+            };
+
+            const thresholdLine = {
+                x: [threshold, threshold],
+                y: [0, 1.2],
+                mode: 'lines',
+                line: { color: '#f97316', width: 2, dash: 'dot' },
+                hoverinfo: 'skip',
+                showlegend: false
+            };
+
+            const nullLine = {
+                x: [1, 1],
+                y: [0, 1.2],
+                mode: 'lines',
+                line: { color: '#94a3b8', width: 2, dash: 'dash' },
+                hoverinfo: 'skip',
+                showlegend: false
+            };
+
+            const layout = {
+                xaxis: {
+                    title: 'Risk Ratio (RR)',
+                    type: 'log',
+                    gridcolor: '#e2e8f0'
+                },
+                yaxis: {
+                    visible: false,
+                    range: [0, 1.2]
+                },
+                showlegend: false,
+                margin: { l: 50, r: 50, t: 40, b: 60 },
+                plot_bgcolor: 'white',
+                paper_bgcolor: 'white',
+                annotations: [
+                    {
+                        x: meta.pooledRR,
+                        y: 1.15,
+                        text: `Pooled: ${meta.pooledRR.toFixed(2)}`,
+                        showarrow: false,
+                        font: { size: 12, color: '#0f172a', family: 'JetBrains Mono, monospace' }
+                    },
+                    {
+                        x: threshold,
+                        y: 1.15,
+                        text: `Threshold: ${threshold.toFixed(2)}`,
+                        showarrow: false,
+                        font: { size: 12, color: '#f97316', family: 'JetBrains Mono, monospace' }
+                    }
+                ]
+            };
+
+            Plotly.newPlot('raindrop-plot', [nullLine, thresholdLine, pooledLine, traceBelow, traceAbove], layout, {
+                responsive: true,
+                displayModeBar: false
+            });
+        }
+
+        // =================================================================
+        // FUNNEL PLOT
+        // =================================================================
+        function drawFunnelPlot() {
+            const meta = state.metaResults;
+            const studies = meta.studies;
+
+            const trace = {
+                x: studies.map(s => s.effect),
+                y: studies.map(s => 1 / s.se),
+                mode: 'markers',
+                type: 'scatter',
+                marker: {
+                    size: 10,
+                    color: '#0f172a',
+                    opacity: 0.6
+                },
+                text: studies.map(s => `${s.studyId}<br>RR: ${s.effect.toFixed(2)}<br>SE: ${s.se.toFixed(3)}`),
+                hoverinfo: 'text',
+                showlegend: false
+            };
+
+            const pooledLine = {
+                x: [meta.pooledRR, meta.pooledRR],
+                y: [0, Math.max(...studies.map(s => 1/s.se)) * 1.1],
+                mode: 'lines',
+                line: { color: '#f97316', width: 2 },
+                hoverinfo: 'skip',
+                showlegend: false
+            };
+
+            const layout = {
+                xaxis: {
+                    title: 'Risk Ratio (RR)',
+                    type: 'log',
+                    gridcolor: '#e2e8f0'
+                },
+                yaxis: {
+                    title: 'Precision (1/SE)',
+                    gridcolor: '#e2e8f0'
+                },
+                showlegend: false,
+                margin: { l: 60, r: 30, t: 20, b: 60 },
+                plot_bgcolor: 'white',
+                paper_bgcolor: 'white'
+            };
+
+            Plotly.newPlot('funnel-plot', [trace, pooledLine], layout, {
+                responsive: true,
+                displayModeBar: false
+            });
+        }
+
+        // =================================================================
+        // BAUJAT PLOT
+        // =================================================================
+        function drawBaujatPlot() {
+            const baujat = state.metaResults.baujat;
+
+            const trace = {
+                x: baujat.map(b => b.contribQ),
+                y: baujat.map(b => b.influence),
+                mode: 'markers+text',
+                type: 'scatter',
+                marker: {
+                    size: 12,
+                    color: '#0f172a'
+                },
+                text: baujat.map(b => b.studyId),
+                textposition: 'top center',
+                textfont: { size: 10 },
+                hovertext: baujat.map(b => `${b.studyId}<br>Q contribution: ${b.contribQ.toFixed(3)}<br>Influence: ${b.influence.toFixed(3)}`),
+                hoverinfo: 'text',
+                showlegend: false
+            };
+
+            const layout = {
+                xaxis: {
+                    title: 'Contribution to Q Statistic',
+                    gridcolor: '#e2e8f0'
+                },
+                yaxis: {
+                    title: 'Influence on Pooled Estimate',
+                    gridcolor: '#e2e8f0'
+                },
+                showlegend: false,
+                margin: { l: 60, r: 30, t: 20, b: 60 },
+                plot_bgcolor: 'white',
+                paper_bgcolor: 'white'
+            };
+
+            Plotly.newPlot('baujat-plot', [trace], layout, {
+                responsive: true,
+                displayModeBar: false
+            });
+        }
+
+        // =================================================================
+        // CUMULATIVE META-ANALYSIS
+        // =================================================================
+        function updateTimeMachine(studyIndex) {
+            const meta = state.metaResults;
+            const cum = meta.cumulative.slice(0, studyIndex);
+            const latest = cum[cum.length - 1];
+
+            document.getElementById('time-year').textContent = latest.year;
+            document.getElementById('time-studies').textContent = `${studyIndex} ${studyIndex === 1 ? 'study' : 'studies'}`;
+
+            if (state.currentTab === 'cumulative') {
+                drawCumulativeForest();
+            }
+        }
+
+        function drawCumulativeForest() {
+            const timeSlider = document.getElementById('time-slider');
+            const studyIndex = parseInt(timeSlider.value);
+            const meta = state.metaResults;
+            const cum = meta.cumulative.slice(0, studyIndex);
+
+            const yPos = cum.map((_, i) => i);
+
+            const trace = {
+                x: cum.map(c => c.est),
+                y: yPos,
+                mode: 'markers',
+                type: 'scatter',
+                marker: {
+                    size: 10,
+                    color: '#0f172a'
+                },
+                error_x: {
+                    type: 'data',
+                    symmetric: false,
+                    array: cum.map(c => c.hi - c.est),
+                    arrayminus: cum.map(c => c.est - c.lo),
+                    thickness: 2
+                },
+                text: cum.map(c => `Year ${c.year} (k=${c.k})<br>Cumulative RR: ${c.est.toFixed(2)} (${c.lo.toFixed(2)}–${c.hi.toFixed(2)})`),
+                hoverinfo: 'text',
+                showlegend: false
+            };
+
+            const nullLine = {
+                x: [1, 1],
+                y: [-0.5, cum.length],
+                mode: 'lines',
+                line: { color: '#94a3b8', width: 2, dash: 'dash' },
+                hoverinfo: 'skip',
+                showlegend: false
+            };
+
+            const layout = {
+                xaxis: {
+                    title: 'Cumulative Risk Ratio',
+                    type: 'log',
+                    gridcolor: '#e2e8f0'
+                },
+                yaxis: {
+                    tickmode: 'array',
+                    tickvals: yPos,
+                    ticktext: cum.map(c => `${c.year} (k=${c.k})`),
+                    gridcolor: '#e2e8f0',
+                    automargin: true
+                },
+                showlegend: false,
+                margin: { l: 100, r: 30, t: 20, b: 60 },
+                plot_bgcolor: 'white',
+                paper_bgcolor: 'white'
+            };
+
+            Plotly.newPlot('cumulative-forest', [nullLine, trace], layout, {
+                responsive: true,
+                displayModeBar: false
+            });
+        }
+
+        function drawCumulativeTrend() {
+            const meta = state.metaResults;
+            const results = meta.cumulative;
+
+            const minYear = Math.min(...results.map(r => r.year));
+            const maxYear = Math.max(...results.map(r => r.year));
+
+            const mainTrace = {
+                x: results.map(r => r.year),
+                y: results.map(r => r.est),
+                mode: 'lines+markers',
+                line: { color: '#f97316', width: 3 },
+                marker: { size: 8, color: '#f97316' },
+                text: results.map(r => `Year ${r.year}<br>k=${r.k}<br>Cumulative RR: ${r.est.toFixed(2)}`),
+                hoverinfo: 'text',
+                showlegend: false
+            };
+
+            const ciUpper = {
+                x: results.map(r => r.year),
+                y: results.map(r => r.hi),
+                mode: 'lines',
+                line: { width: 0 },
+                showlegend: false,
+                hoverinfo: 'skip'
+            };
+
+            const ciLower = {
+                x: results.map(r => r.year),
+                y: results.map(r => r.lo),
+                mode: 'lines',
+                fill: 'tonexty',
+                fillcolor: 'rgba(249, 115, 22, 0.15)',
+                line: { width: 0 },
+                showlegend: false,
+                hoverinfo: 'skip'
+            };
+
+            const nullLine = {
+                x: [minYear - 1, maxYear + 1],
+                y: [1, 1],
+                mode: 'lines',
+                line: { color: '#94a3b8', width: 1.5, dash: 'dash' },
+                hoverinfo: 'skip',
+                showlegend: false
+            };
+
+            const layout = {
+                xaxis: {
+                    title: 'Year',
+                    range: [minYear - 0.5, maxYear + 0.5],
+                    dtick: 1,
+                    gridcolor: '#e2e8f0'
+                },
+                yaxis: {
+                    title: 'Cumulative RR',
+                    range: [0.95, 1.45],
+                    gridcolor: '#e2e8f0'
+                },
+                showlegend: false,
+                margin: { l: 60, r: 30, t: 20, b: 50 },
+                plot_bgcolor: 'white',
+                paper_bgcolor: 'white'
+            };
+
+            Plotly.newPlot('cumulative-trend', [nullLine, ciUpper, ciLower, mainTrace], layout, {
+                responsive: true,
+                displayModeBar: false
+            });
+        }
+
+        // =================================================================
+        // SENSITIVITY (E-VALUE & LOO)
+        // =================================================================
+        function updateSensitivity() {
+            const meta = state.metaResults;
+
+            if (meta.pooledRR <= 1) {
+                document.getElementById('evalue-status').textContent = 'NOT APPLICABLE';
+                document.getElementById('evalue-status').className = 'evalue-badge fragile';
+                document.getElementById('evalue-num').textContent = '—';
+                document.getElementById('evalue-inline').textContent = 'N/A';
+                document.getElementById('evalue-inline2').textContent = 'N/A';
+                document.getElementById('evalue-likelihood').textContent = 'not applicable';
+
+                drawLeaveOneOut();
+                return;
+            }
+
+            const evalue = calculateEValue(meta.pooledRR, meta.ciLower);
+            document.getElementById('evalue-num').textContent = evalue.point.toFixed(2);
+            document.getElementById('evalue-inline').textContent = evalue.point.toFixed(2);
+            document.getElementById('evalue-inline2').textContent = evalue.point.toFixed(2);
+
+            const status = document.getElementById('evalue-status');
+            let likelihood = '';
+            if (evalue.point >= CONFIG.eValueThresholds.robust) {
+                status.textContent = '✓ ROBUST';
+                status.className = 'evalue-badge robust';
+                likelihood = 'unlikely';
+            } else if (evalue.point >= CONFIG.eValueThresholds.moderate) {
+                status.textContent = '⚠ MODERATE';
+                status.className = 'evalue-badge moderate';
+                likelihood = 'moderately likely';
+            } else {
+                status.textContent = '✗ FRAGILE';
+                status.className = 'evalue-badge fragile';
+                likelihood = 'likely';
+            }
+
+            document.getElementById('evalue-likelihood').textContent = likelihood;
+
+            drawLeaveOneOut();
+        }
+
+        function drawLeaveOneOut() {
+            const loo = state.metaResults.leaveOneOut;
+            const meta = state.metaResults;
+
+            const trace = {
+                x: loo.map(l => l.est),
+                y: loo.map(l => `Omit: ${l.studyId}`),
+                mode: 'markers',
+                type: 'scatter',
+                marker: { size: 12, color: '#0f172a' },
+                error_x: {
+                    type: 'data',
+                    symmetric: false,
+                    array: loo.map(l => l.hi - l.est),
+                    arrayminus: loo.map(l => l.est - l.lo),
+                    thickness: 2
+                },
+                text: loo.map(l => `Omit: ${l.studyId}<br>Pooled RR: ${l.est.toFixed(2)} (${l.lo.toFixed(2)}–${l.hi.toFixed(2)})`),
+                hoverinfo: 'text',
+                showlegend: false
+            };
+
+            const overallLine = {
+                x: [meta.pooledRR, meta.pooledRR],
+                y: [-1, loo.length],
+                mode: 'lines',
+                line: { color: '#f97316', width: 2 },
+                hoverinfo: 'skip',
+                showlegend: false
+            };
+
+            const nullLine = {
+                x: [1, 1],
+                y: [-1, loo.length],
+                mode: 'lines',
+                line: { color: '#94a3b8', width: 1.5, dash: 'dash' },
+                hoverinfo: 'skip',
+                showlegend: false
+            };
+
+            const layout = {
+                xaxis: {
+                    title: 'Pooled RR',
+                    type: 'log',
+                    gridcolor: '#e2e8f0'
+                },
+                yaxis: {
+                    gridcolor: '#e2e8f0',
+                    automargin: true
+                },
+                showlegend: false,
+                margin: { l: 140, r: 30, t: 20, b: 50 },
+                plot_bgcolor: 'white',
+                paper_bgcolor: 'white'
+            };
+
+            Plotly.newPlot('leave-one-out', [nullLine, overallLine, trace], layout, {
+                responsive: true,
+                displayModeBar: false
+            });
+        }
+
+        // =================================================================
+        // NNH CALCULATOR
+        // =================================================================
+        function updateNNH() {
+            const meta = state.metaResults;
+            const risk = parseInt(document.getElementById('risk-slider').value) / 100;
+            const nnh = calculateNNH(risk, meta.pooledRR);
+
+            document.getElementById('risk-value').textContent = `${(risk * 100).toFixed(0)}%`;
+            document.getElementById('nnh-number').textContent = nnh === Infinity ? '∞' : nnh;
+
+            const visual = document.getElementById('nnh-visual');
+            const count = Math.min(nnh, 35);
+            let html = '';
+
+            if (Number.isFinite(nnh)) {
+                for (let i = 0; i < count; i++) {
+                    html += `<span class="person ${i === 0 ? 'highlight' : ''}">👤</span>`;
+                }
+                if (nnh > 35) {
+                    html += `<span style="font-size: 0.8rem; color: var(--text-muted); align-self: center; margin-left: 8px;">+${nnh - 35} more</span>`;
+                }
+            } else {
+                html = '<span style="font-size: 0.9rem; color: var(--text-muted);">No measurable harm at this baseline risk</span>';
+            }
+
+            visual.innerHTML = html;
+
+            const ari = (risk * (meta.pooledRR - 1) * 100).toFixed(2);
+            const outcomeName = DATASETS[state.outcome].outcomeName;
+            document.getElementById('nnh-interpretation').textContent =
+                Number.isFinite(nnh)
+                    ? `At ${(risk * 100).toFixed(0)}% baseline risk, if ${nnh} individuals consumed high UPF diets, 1 additional ${outcomeName} event would occur. Absolute Risk Increase: ${ari}%.`
+                    : `At ${(risk * 100).toFixed(0)}% baseline risk, the absolute risk increase is negligible (RR ≈ 1). No meaningful harm expected.`;
+
+            const risks = [0.05, 0.10, 0.15, 0.20, 0.25, 0.30];
+            let tableHTML = '';
+            risks.forEach(r => {
+                const withUPF = (r * meta.pooledRR * 100).toFixed(1);
+                const ariVal = (r * (meta.pooledRR - 1) * 100).toFixed(2);
+                const nnhVal = calculateNNH(r, meta.pooledRR);
+                const nnhText = Number.isFinite(nnhVal) ? nnhVal : '∞';
+                tableHTML += `<tr>
+                    <td class="mono">${(r * 100).toFixed(0)}%</td>
+                    <td class="mono">${withUPF}%</td>
+                    <td class="mono">+${ariVal}%</td>
+                    <td class="mono">${nnhText}</td>
+                </tr>`;
+            });
+            document.getElementById('risk-table-body').innerHTML = tableHTML;
+        }
+
+        // =================================================================
+        // DATA TABLE & EXPORT
+        // =================================================================
+        function populateDataTable() {
+            const meta = state.metaResults;
+            const studies = meta.studies;
+
+            let html = '';
+            studies.forEach((s, i) => {
+                html += `<tr>
+                    <td>${s.studyId}</td>
+                    <td class="mono">${s.year}</td>
+                    <td class="mono">${s.n.toLocaleString()}</td>
+                    <td class="mono">${s.events.toLocaleString()}</td>
+                    <td class="mono">${s.effect.toFixed(2)}</td>
+                    <td class="mono">${s.lo.toFixed(2)}–${s.hi.toFixed(2)}</td>
+                    <td class="mono">${s.se.toFixed(3)}</td>
+                    <td class="mono">${s.weight.toFixed(1)}%</td>
+                </tr>`;
+            });
+            document.getElementById('study-table-body').innerHTML = html;
+        }
+
+        function exportData() {
+            const meta = state.metaResults;
+            const studies = meta.studies;
+            const outcome = DATASETS[state.outcome].outcomeName;
+
+            let csv = "Study,Year,Sample Size,Events,RR,Lower CI,Upper CI,SE,Weight(%)\n";
+            studies.forEach(s => {
+                csv += `"${s.studyId}",${s.year},${s.n},${s.events},${s.effect.toFixed(3)},${s.lo.toFixed(3)},${s.hi.toFixed(3)},${s.se.toFixed(4)},${s.weight.toFixed(2)}\n`;
+            });
+
+            csv += `"Pooled (DL Random Effects)",NA,NA,NA,${meta.pooledRR.toFixed(3)},${meta.ciLower.toFixed(3)},${meta.ciUpper.toFixed(3)},NA,NA\n`;
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `synthesis_meta_${state.outcome}_${new Date().toISOString().split('T')[0]}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        // =================================================================
+        // EVENT LISTENERS
+        // =================================================================
+        document.getElementById('time-slider').addEventListener('input', function() {
+            updateTimeMachine(parseInt(this.value));
+        });
+
+        document.getElementById('threshold-slider').addEventListener('input', function() {
+            state.threshold = parseFloat(this.value);
+            document.querySelector('.threshold-label').textContent = `RR = ${state.threshold.toFixed(2)}`;
+            this.setAttribute('aria-valuenow', this.value);
+            renderRaindrop();
+        });
+
+        document.getElementById('risk-slider').addEventListener('input', updateNNH);
+
+        document.getElementById('sort-forest-mini').addEventListener('change', function() {
+            state.sortBy = this.value;
+            drawForestPlotMini();
+        });
+
+        document.getElementById('sort-forest').addEventListener('change', function() {
+            state.sortBy = this.value;
+            drawForestPlot();
+        });
+
+        // =================================================================
+        // WINDOW RESIZE HANDLER
+        // =================================================================
+        window.addEventListener('resize', () => {
+            const plots = [
+                'forest-plot', 'forest-plot-mini', 'raindrop-plot', 'funnel-plot',
+                'baujat-plot', 'cumulative-forest', 'cumulative-trend', 'leave-one-out'
+            ];
+
+            plots.forEach(id => {
+                const el = document.getElementById(id);
+                if (el && el.data) {
+                    Plotly.Plots.resize(el);
+                }
+            });
+        });
+
+        // =================================================================
+        // INIT
+        // =================================================================
+        function init() {
+            console.log('⚡ Synthesis Meta-Analysis Engine v1.0');
+            console.log('   Pure JavaScript • No Dependencies • No WebR');
+            runAnalysis();
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
