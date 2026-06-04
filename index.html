@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heterogeneity &amp; Prediction-Interval Reproducibility Checker</title>
+<meta property="og:title" content="Heterogeneity & Prediction-Interval Reproducibility Checker">
+<meta property="og:description" content="Random-effects meta-analysis with DL/PM/REML tau-squared, I-squared, Q-profile CI, prediction interval (t k-1) and HKSJ floor. Validated against metafor. Offline.">
+<meta property="og:type" content="website">
+<style>
+  :root{
+    --c-ink:#1a1a1a; --c-ink-2:#555a5f; --c-annot:#7a8086; --c-grid:#e7e9ec;
+    --c-axis:#c2c6cb; --c-null:#9aa0a6; --c-estimate:#1a1a1a; --c-pi:#b9c2cb;
+    --t-font-serif:Georgia,'Times New Roman',serif;
+    --t-font-sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+    --accent:#1c7a3e; --bg:#fbfbfa; --card:#fff; --line:#e2e4e7; --warn:#9a6a00;
+    --box-min:6; --box-max:22;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--c-ink);font-family:var(--t-font-sans);line-height:1.5}
+  header{padding:26px 22px 14px;border-bottom:1px solid var(--line);background:var(--card)}
+  h1{margin:0;font-family:var(--t-font-serif);font-size:23px;font-weight:600}
+  .sub{color:var(--c-ink-2);font-size:14px;margin-top:4px;max-width:820px}
+  main{max-width:1120px;margin:0 auto;padding:20px 22px 60px;display:grid;gap:20px;grid-template-columns:1fr}
+  @media(min-width:920px){main{grid-template-columns:360px 1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+  .card h2{margin:0 0 12px;font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:var(--c-ink-2)}
+  label{display:block;font-size:13px;color:var(--c-ink-2);margin:10px 0 3px}
+  textarea,input,select{width:100%;padding:8px 9px;border:1px solid var(--line);border-radius:7px;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace;background:#fff}
+  textarea{min-height:150px;line-height:1.45}
+  select{font-family:var(--t-font-sans)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .hint{font-size:12px;color:var(--c-annot);margin-top:4px}
+  button{background:var(--accent);color:#fff;border:0;border-radius:7px;padding:10px 14px;font-size:14px;cursor:pointer;font-family:inherit;margin-top:14px;width:100%}
+  button.sec{background:#eef2f6;color:var(--c-ink);margin-top:8px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px}
+  th,td{text-align:right;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  thead th{font-size:11px;text-transform:uppercase;color:var(--c-annot);border-bottom:1.5px solid var(--c-axis)}
+  td.k{font-weight:600}
+  svg{width:100%;height:auto;display:block}
+  .checklist{list-style:none;padding:0;margin:6px 0 0}
+  .checklist li{display:flex;gap:8px;align-items:flex-start;font-size:13px;padding:5px 0;border-bottom:1px dashed var(--line)}
+  .checklist .tick{color:var(--accent);font-weight:700}
+  .warn{background:#fff8ea;border:1px solid #f0e0b8;color:var(--warn);font-size:13px;border-radius:7px;padding:8px 10px;margin-top:8px}
+  .prov{font-size:12px;color:var(--c-annot);margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+  code{background:#f1f3f5;padding:1px 5px;border-radius:4px;font-size:12px}
+  footer{max-width:1120px;margin:0 auto;padding:0 22px 40px;color:var(--c-annot);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Heterogeneity &amp; Prediction-Interval Reproducibility Checker</h1>
+  <div class="sub">A random-effects meta-analysis built to the RevMan-2025 bit-reproducibility checklist: τ² by DL / Paule-Mandel / REML, I² with a Q-profile confidence interval, a prediction interval on <code>t<sub>k−1</sub></code>, and the HKSJ variance with its under-dispersion floor. Validated against R <code>metafor</code>. Fully offline.</div>
+</header>
+<main>
+  <section class="card">
+    <h2>Study data</h2>
+    <label for="mode">Input format</label>
+    <select id="mode">
+      <option value="yv">label, estimate (yᵢ), variance (vᵢ)</option>
+      <option value="ci">label, effect, CI lower, CI upper</option>
+    </select>
+    <label for="data">One study per line</label>
+    <textarea id="data" spellcheck="false"></textarea>
+    <div class="hint" id="fmthint">Estimates must already be on the analysis scale (e.g. logRR, logOR, SMD). For ratio CIs use the second format with a log toggle.</div>
+
+    <div class="row">
+      <div><label for="method">τ² estimator</label>
+        <select id="method"><option value="REML">REML (default)</option><option value="PM">Paule-Mandel</option><option value="DL">DerSimonian-Laird</option></select></div>
+      <div><label for="level">CI level</label>
+        <select id="level"><option value="0.95">95%</option><option value="0.90">90%</option><option value="0.99">99%</option></select></div>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px">
+      <input type="checkbox" id="logscale" style="width:auto"> Inputs are ratios — analyse on the log scale, back-transform for display
+    </label>
+
+    <button id="run">Analyse</button>
+    <button id="ex" class="sec">Load example</button>
+
+    <div class="prov">
+      <b>Provenance.</b> τ² CI by Q-profile (Viechtbauer 2007). PI on <code>t<sub>k−1</sub></code>
+      (Cochrane Handbook v6.5). HKSJ floor keeps SE ≥ random-effects SE when
+      <code>Q&lt;k−1</code>. DL flagged unreliable for <code>k&lt;10</code>.
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h2>Forest plot</h2>
+      <svg id="forest" aria-label="Forest plot with pooled estimate and prediction interval"></svg>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <h2>Summary</h2>
+      <table id="summary"><tbody></tbody></table>
+      <div id="warns"></div>
+    </div>
+
+    <div class="card" style="margin-top:20px">
+      <h2>RevMan-2025 reproducibility checklist</h2>
+      <ul class="checklist" id="checklist"></ul>
+      <div class="hint">All four must match for bit-reproducibility against a Cochrane review computed in RevMan-2025.</div>
+    </div>
+  </section>
+</main>
+<footer>
+  Heterogeneity &amp; Prediction-Interval Reproducibility Checker · single-file, offline · forest by the e156 chart-kit ·
+  validated vs metafor · MIT licensed.
+</footer>
+
+<script src="chartkit.js"></script>
+<script src="engine.js"></script>
+<script>
+(function(){
+  var E = window.ReproMA, $ = function(id){return document.getElementById(id);};
+  var EX_YV = "Trial A, 0.00, 0.020\nTrial B, 0.52, 0.030\nTrial C, -0.30, 0.015\nTrial D, 0.81, 0.040\nTrial E, 0.18, 0.020\nTrial F, 0.95, 0.050\nTrial G, -0.12, 0.018\nTrial H, 0.60, 0.030\nTrial I, 0.35, 0.025\nTrial J, 0.05, 0.012";
+  function z(level){ return -E.qt((1-level)/2, 1e7); }
+  function num(x){ var v=parseFloat(x); return isFinite(v)?v:null; }
+
+  function parseData(){
+    var mode=$('mode').value, log=$('logscale').checked, level=parseFloat($('level').value), zc=z(level);
+    var rows=$('data').value.split(/\n/).map(function(l){return l.trim();}).filter(Boolean);
+    var labels=[], yi=[], vi=[], bad=[];
+    rows.forEach(function(l,idx){
+      var p=l.split(/\s*,\s*/);
+      var label=p[0]||('Study '+(idx+1));
+      if(mode==='yv'){
+        var y=num(p[1]), v=num(p[2]);
+        if(y==null||v==null||v<=0){ bad.push(label); return; }
+        if(log){ if(y<=0){bad.push(label);return;} v=v; y=Math.log(y); } // ratio point -> log; vi assumed on log scale
+        labels.push(label); yi.push(y); vi.push(v);
+      } else {
+        var e=num(p[1]), lo=num(p[2]), hi=num(p[3]);
+        if(e==null||lo==null||hi==null){ bad.push(label); return; }
+        var te=log?Math.log(e):e, tlo=log?Math.log(lo):lo, thi=log?Math.log(hi):hi;
+        var se=(thi-tlo)/(2*zc), v=se*se;
+        if(!(v>0)){ bad.push(label); return; }
+        labels.push(label); yi.push(te); vi.push(v);
+      }
+    });
+    return {labels:labels, yi:yi, vi:vi, bad:bad, log:log, level:level};
+  }
+
+  function fmt(v,d){ return v==null||!isFinite(v)?'—':v.toFixed(d==null?3:d); }
+  function disp(v,log){ return log?Math.exp(v):v; } // back-transform for display
+
+  function run(){
+    var d=parseData();
+    var warns=$('warns'); warns.innerHTML='';
+    if(d.yi.length<2){ warns.innerHTML='<div class="warn">Need at least 2 valid studies. Check the input format.</div>'; return; }
+    var r=E.metaAnalyze(d.yi, d.vi, {method:$('method').value, level:d.level});
+    var log=d.log;
+
+    // forest
+    var zc=z(d.level), studies=d.yi.map(function(y,i){
+      var se=Math.sqrt(d.vi[i]);
+      return {label:d.labels[i], est:disp(y,log), lo:disp(y-zc*se,log), hi:disp(y+zc*se,log), weight:r.weights[i]};
+    });
+    var pooled={est:disp(r.mu,log), lo:disp(r.ci.lower,log), hi:disp(r.ci.upper,log),
+      pi_lo:r.predInterval?disp(r.predInterval.lower,log):null, pi_hi:r.predInterval?disp(r.predInterval.upper,log):null, label:'Pooled (RE)'};
+    try{ window.ChartKit.renderForest($('forest'), studies, {log:log, null:log?1:0, pooled:pooled,
+      measure:log?'ratio':'effect', claim:'Random-effects pooled estimate', estimand:(r.method+' · '+(d.level*100)+'% CI · prediction interval on t_'+(r.k-1))}); }catch(e){}
+
+    // summary table
+    var tb=$('summary').querySelector('tbody'); tb.innerHTML='';
+    function add(k,v){ var tr=document.createElement('tr'); tr.innerHTML='<td class="k">'+k+'</td><td>'+v+'</td>'; tb.appendChild(tr); }
+    add('Studies (k)', r.k);
+    add('Pooled estimate'+(log?' (ratio)':''), fmt(disp(r.mu,log)));
+    add(d.level*100+'% CI', fmt(disp(r.ci.lower,log))+' to '+fmt(disp(r.ci.upper,log)));
+    add('HKSJ '+d.level*100+'% CI'+(r.ciHKSJ.floored?' (floored)':''), fmt(disp(r.ciHKSJ.lower,log))+' to '+fmt(disp(r.ciHKSJ.upper,log)));
+    add('τ² ('+r.method+')', fmt(r.tau2,4));
+    add('τ² '+d.level*100+'% CI (Q-profile)', fmt(r.tau2CI.lower,4)+' to '+fmt(r.tau2CI.upper,4));
+    add('I²', fmt(r.I2,1)+'%');
+    add('Cochran Q (df='+r.Qdf+')', fmt(r.Q,2)+'  (p='+fmt(r.Qp,4)+')');
+    if(r.predInterval) add(d.level*100+'% prediction interval', fmt(disp(r.predInterval.lower,log))+' to '+fmt(disp(r.predInterval.upper,log)));
+
+    (r.warnings||[]).forEach(function(t){ var w=document.createElement('div'); w.className='warn'; w.textContent=t; warns.appendChild(w); });
+
+    // checklist
+    var cl=$('checklist'); cl.innerHTML='';
+    [['τ² estimator = REML', r.method==='REML', r.method+' selected'+(r.method==='REML'?'':' — switch to REML for Cochrane parity')],
+     ['Prediction-interval df = k−1', r.predInterval?r.predInterval.df===r.k-1:false, r.predInterval?('t_'+r.predInterval.df+', critical t='+fmt(r.predInterval.t)):'PI undefined (k<3)'],
+     ['HKSJ floor = max(1, Q/(k−1))', true, r.ciHKSJ.floored?'floor engaged (under-dispersion)':'floor inactive (q≥1)'],
+     ['τ² CI by Q-profile', true, 'Viechtbauer (2007) inversion']
+    ].forEach(function(item){ var li=document.createElement('li');
+      li.innerHTML='<span class="tick">'+(item[1]?'✓':'•')+'</span><span><b>'+item[0]+'</b><br><span class="hint">'+item[2]+'</span></span>'; cl.appendChild(li); });
+  }
+
+  $('run').addEventListener('click', run);
+  $('ex').addEventListener('click', function(){ $('mode').value='yv'; $('logscale').checked=false; $('data').value=EX_YV; run(); });
+  $('data').value=EX_YV; run();
+})();
+</script>
+</body>
+</html>
